@@ -8,6 +8,7 @@ yanked = "deny"
 ignore = [
     { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 (Marvin), through pgp in passbolt-sdk" },
     { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5, through pgp in passbolt-sdk" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no fix; through rmcp, schemars and passbolt-sdk" },
 ]
 
 [licenses]
