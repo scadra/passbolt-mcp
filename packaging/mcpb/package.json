@@ -1,0 +1,8 @@
+{
+  "name": "passbolt-mcp-bundle-tools",
+  "private": true,
+  "description": "The packer of the Claude Desktop bundle, locked: npm ci installs what package-lock.json names.",
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2"
+  }
+}

@@ -1,19 +1,46 @@
 name: Release
 
+# A `v<version>` tag publishes the binaries, the Claude Desktop bundle, the Homebrew formula, the
+# crate and the Docker image, once `check` has found its commit on main, with a CI that passed.
+# What compiles or packages only reads the repository and holds no secret: it hands its files
+# over as artifacts. Each job that publishes has the one permission or secret it needs, and runs
+# no code of the build.
+
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  check:
+    name: Release check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # the runs of the CI workflow
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release-check.sh main ci.yml
+
   binaries:
     name: ${{ matrix.target }}
+    needs: check
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -24,105 +51,193 @@ jobs:
           - { os: macos-15, target: x86_64-apple-darwin }
           - { os: macos-15, target: aarch64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: ${{ matrix.target }}
       - if: contains(matrix.target, 'musl')
         run: |
           sudo apt-get update && sudo apt-get install -y musl-tools
-          target="${{ matrix.target }}"
-          echo "CC_${target//-/_}=musl-gcc" >> "$GITHUB_ENV"
-      - run: cargo build --release --locked --target ${{ matrix.target }}
+          echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+      - run: cargo build --release --locked --target "$TARGET"
       - name: Package
-        shell: bash
         run: |
-          name="passbolt-mcp-${GITHUB_REF_NAME}-${{ matrix.target }}"
-          mkdir "$name"
+          name="passbolt-mcp-v$VERSION-$TARGET"
+          mkdir dist "$name"
           cp README.md LICENSE CHANGELOG.md "$name"
-          if [[ "${{ matrix.target }}" == *windows* ]]; then
-            cp "target/${{ matrix.target }}/release/passbolt-mcp.exe" "$name"
-            7z a "$name.zip" "$name" > /dev/null
+          if [[ "$TARGET" == *windows* ]]; then
+            cp "target/$TARGET/release/passbolt-mcp.exe" "$name"
+            7z a "dist/$name.zip" "$name" > /dev/null
             archive="$name.zip"
           else
-            cp "target/${{ matrix.target }}/release/passbolt-mcp" "$name"
-            tar czf "$name.tar.gz" "$name"
+            cp "target/$TARGET/release/passbolt-mcp" "$name"
+            tar czf "dist/$name.tar.gz" "$name"
             archive="$name.tar.gz"
           fi
+          cd dist
           # No shasum in the bash of Windows; the same output.
           if command -v sha256sum > /dev/null; then
             sha256sum "$archive" > "$archive.sha256"
           else
             shasum -a 256 "$archive" > "$archive.sha256"
           fi
-          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          files: |
-            ${{ env.ARCHIVE }}
-            ${{ env.ARCHIVE }}.sha256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.target }}
-          path: |
-            ${{ env.ARCHIVE }}
-            ${{ env.ARCHIVE }}.sha256
+          name: binary-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
 
   mcpb:
     name: Claude Desktop bundle
-    needs: binaries
+    needs: [check, binaries]
     runs-on: macos-15
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: binary-*
           path: dist
           merge-multiple: true
+      # The packer and its dependencies, as packaging/mcpb/package-lock.json names them.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: packaging/mcpb
       - name: Bundle
         run: |
           set -euo pipefail
+          mcpb="$PWD/packaging/mcpb/node_modules/.bin/mcpb"
           cd dist
           for archive in *.tar.gz; do tar xzf "$archive"; done
-          unzip -q "passbolt-mcp-${GITHUB_REF_NAME}-x86_64-pc-windows-msvc.zip"
-          mkdir -p bundle/server
+          unzip -q "passbolt-mcp-v$VERSION-x86_64-pc-windows-msvc.zip"
+          mkdir -p bundle/server ../bundle-dist
           cp ../packaging/mcpb/manifest.json bundle/
           # One binary for both Macs; Claude Desktop adds .exe on Windows.
           lipo -create -output bundle/server/passbolt-mcp \
-            "passbolt-mcp-${GITHUB_REF_NAME}-aarch64-apple-darwin/passbolt-mcp" \
-            "passbolt-mcp-${GITHUB_REF_NAME}-x86_64-apple-darwin/passbolt-mcp"
-          cp "passbolt-mcp-${GITHUB_REF_NAME}-x86_64-pc-windows-msvc/passbolt-mcp.exe" bundle/server/
-          bundle="passbolt-mcp-${GITHUB_REF_NAME}.mcpb"
-          npx -y @anthropic-ai/mcpb@2.1.2 validate bundle/manifest.json
-          npx -y @anthropic-ai/mcpb@2.1.2 pack bundle "$bundle"
+            "passbolt-mcp-v$VERSION-aarch64-apple-darwin/passbolt-mcp" \
+            "passbolt-mcp-v$VERSION-x86_64-apple-darwin/passbolt-mcp"
+          cp "passbolt-mcp-v$VERSION-x86_64-pc-windows-msvc/passbolt-mcp.exe" bundle/server/
+          bundle="passbolt-mcp-v$VERSION.mcpb"
+          "$mcpb" validate bundle/manifest.json
+          "$mcpb" pack bundle "../bundle-dist/$bundle"
+          cd ../bundle-dist
           shasum -a 256 "$bundle" > "$bundle.sha256"
-          echo "BUNDLE=dist/$bundle" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          files: |
-            ${{ env.BUNDLE }}
-            ${{ env.BUNDLE }}.sha256
+          name: mcpb
+          path: bundle-dist/
+          if-no-files-found: error
 
-  homebrew:
+  formula:
     name: Homebrew formula
-    needs: binaries
+    needs: [check, binaries]
     runs-on: ubuntu-latest
     env:
-      TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: binary-*
           path: dist
           merge-multiple: true
-      - name: Formula
-        run: bash scripts/homebrew-formula.sh "${GITHUB_REF_NAME#v}" dist > passbolt-mcp.rb
-      - uses: softprops/action-gh-release@v2
+      - run: bash scripts/homebrew-formula.sh "$VERSION" dist > passbolt-mcp.rb
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          files: passbolt-mcp.rb
-      # Into the tap scadra/homebrew-tap, when the token is set.
-      - if: env.TAP_TOKEN != ''
+          name: homebrew-formula
+          path: passbolt-mcp.rb
+          if-no-files-found: error
+
+  # Built without the registry: the image leaves as an OCI archive, `docker` pushes it.
+  image:
+    name: Docker image
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=oci,dest=image.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docker-image
+          path: image.tar
+          if-no-files-found: error
+
+  # The GitHub release, once every build has passed: the only job that writes to the repository.
+  release:
+    name: GitHub release
+    needs: [check, binaries, mcpb, formula, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: binary-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mcpb
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: homebrew-formula
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes dist/*
+
+  # Into the tap scadra/homebrew-tap, when the token is set.
+  homebrew:
+    name: Homebrew tap
+    needs: [check, release]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: homebrew-formula
+      - name: Push the formula
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if [[ -z "$TAP_TOKEN" ]]; then
+            echo "::notice::No HOMEBREW_TAP_TOKEN: the tap is left as it is."
+            exit 0
+          fi
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/scadra/homebrew-tap.git" tap
           mkdir -p tap/Formula
           cp passbolt-mcp.rb tap/Formula/
@@ -130,44 +245,47 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Formula/passbolt-mcp.rb
-          git commit -m "passbolt-mcp ${GITHUB_REF_NAME}"
+          git commit -m "passbolt-mcp v$VERSION"
           git push
 
+  # The crate is built and checked without the token; the token then uploads it, building nothing.
   crates:
     name: crates.io
-    needs: binaries
+    needs: [check, release]
     runs-on: ubuntu-latest
-    env:
-      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - if: env.CARGO_REGISTRY_TOKEN != ''
-        run: cargo publish --locked
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: cargo package --locked
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [[ -z "$CARGO_REGISTRY_TOKEN" ]]; then
+            echo "::notice::No CARGO_REGISTRY_TOKEN: the crate is not published."
+            exit 0
+          fi
+          cargo publish --locked --no-verify
 
   docker:
-    name: Docker image
+    name: Docker registry
+    needs: [check, release]
     runs-on: ubuntu-latest
+    permissions:
+      packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          name: docker-image
+      - name: Push the image
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
+          # Both platforms, under <version> then <major>.<minor>.
+          skopeo copy --all oci-archive:image.tar "docker://$image:$VERSION"
+          skopeo copy --all "docker://$image:$VERSION" "docker://$image:${VERSION%.*}"
