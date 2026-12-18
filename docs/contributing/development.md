@@ -74,10 +74,34 @@ stdout carries the MCP messages and nothing else.
 
 1. Set the version in `Cargo.toml`, run `UPDATE_DOCS=1 cargo test --lib reference`, and move the
    changes of `CHANGELOG.md` under the version.
-2. Tag `v<version>` and push the tag. The `Release` workflow then publishes:
+2. Push the commit to `main`, wait for the `CI` workflow to pass on it, then tag it `v<version>`
+   and push the tag. The `Release` workflow first runs `scripts/release-check.sh`, and stops
+   unless the tag is `v<version of Cargo.toml>`, on a commit of `main`, with a `CI` run that
+   passed there for that very commit (a run still going is waited for). It then publishes:
    - the archives of the binaries and their SHA-256;
    - the Claude Desktop extension, `passbolt-mcp-v<version>.mcpb`;
    - the Homebrew formula, into `scadra/homebrew-tap` when the secret `HOMEBREW_TAP_TOKEN` is set;
    - the crate, on crates.io when the secret `CARGO_REGISTRY_TOKEN` is set;
    - the Docker image, on `ghcr.io/scadra/passbolt-mcp`.
 3. Check the clients by hand, as the [roadmap](../roadmap.md#next) says.
+
+### What the release workflow may do
+
+The jobs that compile, bundle or build the image only read the repository and hold no secret:
+they hand their files over as artifacts. Nothing is published before all of them have passed.
+Then one job each, with the one permission or secret it needs, and no code of the build:
+
+| Job | Holds | Does |
+| --- | --- | --- |
+| `release` | `contents: write` | creates the GitHub release from the artifacts |
+| `homebrew` | `HOMEBREW_TAP_TOKEN`, in its last step | commits the formula to the tap |
+| `crates` | `CARGO_REGISTRY_TOKEN`, in its last step | uploads the crate already built and checked |
+| `docker` | `packages: write` | pushes the image already built |
+
+The actions are pinned to a commit, with the version in a comment: to update one, change both.
+The packer of the Claude Desktop bundle, `@anthropic-ai/mcpb`, is installed by `npm ci` from
+`packaging/mcpb/package-lock.json`: to update it, change its version in
+`packaging/mcpb/package.json` and run `npm install --package-lock-only` there.
+
+The workflow cannot check who may create a `v*` tag: restrict it with a tag ruleset of the
+repository (Settings, Rules), which also forbids moving or deleting a release tag.

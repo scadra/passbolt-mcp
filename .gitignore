@@ -26,6 +26,10 @@ Thumbs.db
 *.swo
 *~
 
+# Packer of the Claude Desktop bundle #
+######################
+/packaging/mcpb/node_modules
+
 # Documentation site #
 ######################
 /website/node_modules
