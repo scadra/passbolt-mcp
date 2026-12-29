@@ -38,7 +38,7 @@ To find your system and processor, run `uname -sm`: it prints, for example, `Lin
 on Linux and macOS:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.1.1
 TARGET=x86_64-unknown-linux-musl
 NAME=passbolt-mcp-v$VERSION-$TARGET
 BASE=https://github.com/scadra/passbolt-mcp/releases/download/v$VERSION
@@ -70,7 +70,7 @@ release.
 ## With Docker
 
 ```bash
-docker pull ghcr.io/scadra/passbolt-mcp:0.1.0
+docker pull ghcr.io/scadra/passbolt-mcp:0.1.1
 ```
 
 The image is available for Linux on amd64 and arm64. It serves over stdio and reads its
@@ -85,7 +85,7 @@ cargo install --locked passbolt-mcp
 ```
 
 From the sources of a tag instead:
-`cargo install --locked --git https://github.com/scadra/passbolt-mcp --tag v0.1.0`.
+`cargo install --locked --git https://github.com/scadra/passbolt-mcp --tag v0.1.1`.
 
 ## Check the installation
 

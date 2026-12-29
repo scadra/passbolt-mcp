@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.1] - 2026-12-29
 ### Fixed
 - `call_api` refuses a path of many nested `blob:` schemes, which crashed the server
   (RUSTSEC-2026-0592)
@@ -57,5 +59,6 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   Cursor and VS Code, static Linux binaries, macOS and Windows binaries, and the Docker image
   `ghcr.io/scadra/passbolt-mcp`
 
-[Unreleased]: https://github.com/scadra/passbolt-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/scadra/passbolt-mcp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/scadra/passbolt-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/scadra/passbolt-mcp/releases/tag/v0.1.0
