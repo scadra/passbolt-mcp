@@ -3,6 +3,9 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- `call_api` refuses a path of many nested `blob:` schemes, which crashed the server
+  (RUSTSEC-2026-0592)
 
 ## [0.1.0] - 2026-07-30
 ### Added

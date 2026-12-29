@@ -306,4 +306,11 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn nested_blob_urls_are_refused() {
+        let gh = api("https://api.example.com/v1");
+        let path = format!("{}x", "blob:".repeat(10_000));
+        assert!(gh.url(&path, &BTreeMap::new()).is_err());
+    }
 }
