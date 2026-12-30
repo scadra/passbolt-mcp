@@ -286,6 +286,7 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$REGISTRY_TOKEN"
-          # Both platforms, under <version> then <major>.<minor>.
+          # Both platforms, under <version>, <major>.<minor> then latest.
           skopeo copy --all oci-archive:image.tar "docker://$image:$VERSION"
           skopeo copy --all "docker://$image:$VERSION" "docker://$image:${VERSION%.*}"
+          skopeo copy --all "docker://$image:$VERSION" "docker://$image:latest"
