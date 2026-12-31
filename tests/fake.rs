@@ -223,6 +223,31 @@ async fn tools() {
     client.cancel().await.unwrap();
 }
 
+/// Another user can store the login challenge of the MCP user as a secret shared with it: read by
+/// the agent, it would log that user in as the MCP user.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_login_challenge_stored_as_a_secret_is_refused() {
+    let (fake, url) = fake().await;
+    let challenge = "gpgauthv1.3.0|36|2b3a1c58-6c52-4c0a-9f0e-6a3c1f1d7e42|gpgauthv1.3.0";
+    fake.on(
+        "GET",
+        &format!("/resources/{RESOURCE_ID}.json"),
+        data::resource_v4("password-string", challenge),
+    );
+    let setup = Setup::new(
+        &url,
+        true,
+        "[access]\nsecrets = true\nreveal_secrets = true\n",
+    );
+    let client = client(&setup).await;
+    let result = call_tool(&client, "get_secret", json!({ "id": RESOURCE_ID })).await;
+    assert_eq!(result.is_error, Some(true));
+    let answer = serde_json::to_string(&result).unwrap();
+    assert!(answer.contains("login challenge"), "{answer}");
+    assert!(!answer.contains("2b3a1c58"), "{answer}");
+    client.cancel().await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn read_only_by_default() {
     let (_fake, url) = fake().await;
