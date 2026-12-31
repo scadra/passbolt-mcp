@@ -352,6 +352,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
+name = "bzip2"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
+dependencies = [
+ "libbz2-rs-sys",
+]
+
+[[package]]
 name = "camellia"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1606,6 +1615,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "libbz2-rs-sys"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d7ec35daa100c021d93d843dffb47767f7a042751403fccb254424fb4ba9252"
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1999,6 +2014,7 @@ dependencies = [
  "buffer-redux",
  "byteorder",
  "bytes",
+ "bzip2",
  "camellia",
  "cast5",
  "cfb-mode",
@@ -2145,6 +2161,15 @@ dependencies = [
  "tokio",
  "tracing",
  "windows",
+]
+
+[[package]]
+name = "psl"
+version = "2.1.284"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1efa97a61df3b3d545f834703de3e5557f9f3669f7795e66c7bbac012a89afe"
+dependencies = [
+ "psl-types",
 ]
 
 [[package]]
@@ -3047,15 +3072,19 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "switch-case-passbolt-sdk"
-version = "0.1.6"
+version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a479663e2cfe27ada0013ffb9a73f1e06432021c5aadd38140f7cbd6bbd4e03a"
+checksum = "e0f9670e3519ed08de5b67e90dbc90b4e32f5119bd5b03c007770096605414bc"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "hex",
+ "hmac",
+ "js-sys",
+ "p256",
  "percent-encoding",
  "pgp",
+ "psl",
  "rand 0.8.8",
  "regex-lite",
  "reqwest 0.12.28",
@@ -3063,12 +3092,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
  "totp-rs",
  "unicode-segmentation",
  "url",
  "uuid",
+ "wasm-bindgen",
  "zeroize",
 ]
 
