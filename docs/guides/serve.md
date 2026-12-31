@@ -173,13 +173,13 @@ In a JSON file, the same, with an absolute path:
     "passbolt": {
       "command": "docker",
       "args": ["run", "-i", "--rm", "-v", "/home/me/.config/passbolt-mcp:/config",
-               "ghcr.io/scadra/passbolt-mcp:0.1.1"]
+               "ghcr.io/scadra/passbolt-mcp:0.1.2"]
     }
   }
 }
 ```
 
-`-i`, never `-t`: a terminal mangles the MCP messages. Pin a version (`:0.1.1`) rather than
+`-i`, never `-t`: a terminal mangles the MCP messages. Pin a version (`:0.1.2`) rather than
 `latest`, to choose when to upgrade.
 
 ## Over HTTP
