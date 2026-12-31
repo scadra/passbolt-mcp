@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.2] - 2026-12-31
 ### Security
 - `switch-case-passbolt-sdk` 0.1.18 (PB-57582): a login challenge that another user stored as a
   secret shared with the MCP user is refused, no longer given to the agent. Reported by Daniel
@@ -63,6 +65,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   Cursor and VS Code, static Linux binaries, macOS and Windows binaries, and the Docker image
   `ghcr.io/scadra/passbolt-mcp`
 
-[Unreleased]: https://github.com/scadra/passbolt-mcp/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/scadra/passbolt-mcp/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/scadra/passbolt-mcp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/scadra/passbolt-mcp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/scadra/passbolt-mcp/releases/tag/v0.1.0
