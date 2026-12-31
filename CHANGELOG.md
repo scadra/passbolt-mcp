@@ -3,6 +3,10 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Security
+- `switch-case-passbolt-sdk` 0.1.18 (PB-57582): a login challenge that another user stored as a
+  secret shared with the MCP user is refused, no longer given to the agent. Reported by Daniel
+  López Gala, KINETICS AG
 
 ## [0.1.1] - 2026-12-29
 ### Fixed
