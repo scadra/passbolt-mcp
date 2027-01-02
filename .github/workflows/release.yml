@@ -219,6 +219,32 @@ jobs:
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes dist/*
 
+  # The build files of the last two releases stay, to publish one of them again; the older ones
+  # go, except those of the last day, which another run may still use. The GitHub releases and
+  # the published packages are not touched.
+  clean-artifacts:
+    name: Clean the old build files
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          keep=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 2 \
+            --json tagName --jq 'map(.tagName)')
+          jq -e --arg tag "$GITHUB_REF_NAME" 'length == 2 and index($tag) != null' <<< "$keep"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            | jq -r --argjson keep "$keep" --arg yesterday "$(date -u -d '1 day ago' +%FT%TZ)" \
+              '.artifacts[]
+                | select(.created_at < $yesterday)
+                | select(.workflow_run.head_branch | IN($keep[]) | not)
+                | .id' > old
+          echo "Kept: $keep. Deleting $(wc -l < old) files."
+          xargs -r -I{} gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/{}" < old
+
   # Into the tap scadra/homebrew-tap, when the token is set.
   homebrew:
     name: Homebrew tap
