@@ -97,6 +97,7 @@ Then one job each, with the one permission or secret it needs, and no code of th
 | `homebrew` | `HOMEBREW_TAP_TOKEN`, in its last step | commits the formula to the tap |
 | `crates` | `CARGO_REGISTRY_TOKEN`, in its last step | uploads the crate already built and checked |
 | `docker` | `packages: write` | pushes the image already built |
+| `clean-artifacts` | `actions: write` | deletes the build files older than the last two releases |
 
 The actions are pinned to a commit, with the version in a comment: to update one, change both.
 The packer of the Claude Desktop bundle, `@anthropic-ai/mcpb`, is installed by `npm ci` from
